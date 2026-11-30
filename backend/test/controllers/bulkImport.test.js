@@ -67,3 +67,49 @@ describe('bulkImportWithRole with a Google Form export', () => {
     expect(out.data).toMatchObject({ insertedCount: 0, skippedCount: 1 });
   });
 });
+
+describe('bulkImportWithRole: finding the resume column', () => {
+  beforeEach(() => { Candidate.create.mockClear(); Candidate.findOne.mockClear(); });
+  const resumeOf = async (header, ...rows) => {
+    await call([header, ...rows].join('\n'));
+    return Candidate.create.mock.calls.map((c) => c[0].resumeUrl);
+  };
+
+  it('uses any column named like a resume or CV, even when a profile link comes first', async () => {
+    const urls = await resumeOf(
+      'Full Name,Email ID,Contact Number,Coding profile,Updated Resume',
+      'A,a@x.com,1,https://leetcode.com/u/a/,https://drive.google.com/open?id=R1'
+    );
+    expect(urls).toEqual(['https://drive.google.com/open?id=R1']);
+    for (const h of ['Resume (PDF)', 'Upload your CV', 'Curriculum Vitae', 'RESUME LINK']) {
+      Candidate.create.mockClear();
+      expect(await resumeOf(`Full Name,Email ID,Contact Number,Coding profile,${h}`, 'A,a@x.com,1,https://leetcode.com/u/a/,https://drive.google.com/open?id=R2')).toEqual(['https://drive.google.com/open?id=R2']);
+    }
+  });
+
+  it('never saves a LeetCode / GitHub / HackerRank page as the resume', async () => {
+    const urls = await resumeOf(
+      'Full Name,Email ID,Contact Number,Link 1,Link 2',
+      'A,a@x.com,1,https://leetcode.com/u/a/,https://github.com/a',
+      'B,b@x.com,2,https://www.hackerrank.com/profile/b,https://drive.google.com/open?id=R3'
+    );
+    expect(urls).toEqual(['', 'https://drive.google.com/open?id=R3']);
+  });
+
+  it('keeps the resume link when a second resume-named column is blank or a yes/no answer', async () => {
+    const urls = await resumeOf(
+      'Full Name,Email ID,Contact Number,Resume,Have you attached your CV?',
+      'A,a@x.com,1,https://drive.google.com/open?id=R4,Yes'
+    );
+    expect(urls).toEqual(['https://drive.google.com/open?id=R4']);
+  });
+
+  it('accepts other document links (Dropbox, OneDrive, a .pdf) as a fallback', async () => {
+    const urls = await resumeOf(
+      'Full Name,Email ID,Contact Number,Link',
+      'A,a@x.com,1,https://www.dropbox.com/s/x/cv.pdf',
+      'B,b@x.com,2,https://example.com/files/b.pdf'
+    );
+    expect(urls).toEqual(['https://www.dropbox.com/s/x/cv.pdf', 'https://example.com/files/b.pdf']);
+  });
+});

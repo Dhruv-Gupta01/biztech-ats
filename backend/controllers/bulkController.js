@@ -84,6 +84,11 @@ const HEADER_MAP = {
 // Header matching ignores case and extra spaces, so "Email ID", "email id" and "EMAIL ID " all map to email.
 const HEADER_LOOKUP = Object.fromEntries(Object.entries(HEADER_MAP).map(([k, v]) => [k.toLowerCase(), v]));
 
+const isLink = (v) => /^https?:\/\/\S+$/i.test(String(v || '').trim());
+// Any column whose header names a resume or CV is the resume link, whatever the sheet calls it:
+// "Updated Resume", "Resume (PDF)", "Upload your CV", "Curriculum Vitae", ...
+const RESUME_HEADER = /\b(resume|résumé|cv|curriculum vitae)\b/i;
+
 function normalizeHeaders(records) {
   return records.map(row => {
     const normalized = {};
@@ -92,6 +97,9 @@ function normalizeHeaders(records) {
       let mappedKey = HEADER_MAP[trimmedKey] || HEADER_LOOKUP[trimmedKey.toLowerCase().replace(/\s+/g, ' ')] || trimmedKey;
       // A form question that asks for a video ("Please record a 1-2 minute video ...") is the video link.
       if (mappedKey === trimmedKey && /video/i.test(trimmedKey)) mappedKey = 'videoUrl';
+      else if (mappedKey === trimmedKey && RESUME_HEADER.test(trimmedKey)) mappedKey = 'resumeUrl';
+      // Several columns can name the resume; a link is never replaced by a blank or a yes/no answer.
+      if (mappedKey === 'resumeUrl' && isLink(normalized.resumeUrl) && !isLink(value)) continue;
       normalized[mappedKey] = value;
     }
     return normalized;
@@ -115,12 +123,24 @@ function hasExperienceColumn(records) {
 }
 
 // Form-sheet exports can shift cells under the wrong header, so if the resume-link column does not
-// hold a link, fall back to the first link found anywhere in the row.
+// hold a link, fall back to the first DOCUMENT link found anywhere in the row (see isDocumentLink).
+// A link that points at a document (Drive / Docs / Dropbox / OneDrive, or a .pdf/.doc file), not a profile page.
+const DOC_HOST = /(^|\.)(drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com|dropbox\.com|1drv\.ms|onedrive\.live\.com|sharepoint\.com)$/i;
+function isDocumentLink(v) {
+  try {
+    const u = new URL(String(v || '').trim());
+    return DOC_HOST.test(u.hostname) || /\.(pdf|docx?)$/i.test(u.pathname);
+  } catch (e) {
+    return false;
+  }
+}
+
 function findResumeUrl(row) {
-  const isUrl = (v) => /^https?:\/\/\S+$/i.test(String(v || '').trim());
-  if (isUrl(row.resumeUrl)) return row.resumeUrl.trim();
-  // never pick the intro video, or a link given as a form answer (e.g. a LeetCode profile), as the resume
-  const hit = Object.entries(row).filter(([k]) => k !== 'videoUrl' && !k.startsWith('answer')).map(([, v]) => v).find(isUrl);
+  if (isLink(row.resumeUrl)) return row.resumeUrl.trim();
+  // No resume column with a link: fall back to a document link elsewhere in the row. Profile pages
+  // (LeetCode, HackerRank, GitHub, LinkedIn, portfolios) are never a resume, and neither is the intro
+  // video or a link given as a form answer - better blank than a resume the analyzer cannot read.
+  const hit = Object.entries(row).filter(([k]) => k !== 'videoUrl' && !k.startsWith('answer')).map(([, v]) => v).find(isDocumentLink);
   return hit ? hit.trim() : '';
 }
 
