@@ -248,7 +248,7 @@ exports.applyCandidate = async (req, res) => {
       location: location || parsedData.location || '',
       roleCode: (roleCode || '').toUpperCase().trim(),
       employmentType: (roleCode || '').toUpperCase().trim().startsWith('F')
-        ? 'FREELANCE CODING'
+        ? 'Freelance'
         : (employmentType || parsedData.employmentType || 'Full-Time'),
       yearsOfExperience: Number(yearsOfExperience) || parsedData.yearsOfExperience || 0,
       ctcCurrent: Number(ctcCurrent) || parsedData.ctcCurrent || 0,
@@ -287,14 +287,14 @@ exports.getCandidates = async (req, res) => {
     const normalizedRoleCode = roleCode ? roleCode.toUpperCase().trim() : '';
     if (normalizedRoleCode) filter.roleCode = normalizedRoleCode;
 
-    // Role codes starting with "F" are FREELANCE CODING regardless of what the
+    // Role codes starting with "F" are Freelance (formerly FREELANCE CODING) regardless of what the
     // stored employmentType says — this keeps historical rows correct before
     // they're backfilled by scripts/migrateFreelance.js.
     // Role codes starting with "M" are MEDICAL HIRING regardless of what the
     // stored employmentType says.
     if (normalizedRoleCode.startsWith('F')) {
       filter.$or = [
-        { employmentType: 'FREELANCE CODING' },
+        { employmentType: { $in: ['Freelance', 'FREELANCE CODING'] } },
         { roleCode: { $regex: '^F', $options: 'i' } }
       ];
     } else if (normalizedRoleCode.startsWith('M')) {
@@ -657,9 +657,9 @@ exports.updateCandidate = async (req, res) => {
     const candidate = await Candidate.findById(req.params.id);
     if (!candidate) return res.status(404).json({ success: false, message: 'Candidate not found.' });
 
-    // An F-prefixed role code is always FREELANCE CODING.
+    // An F-prefixed role code is always Freelance.
     if (changes.roleCode && changes.roleCode.toUpperCase().trim().startsWith('F')) {
-      changes.employmentType = 'FREELANCE CODING';
+      changes.employmentType = 'Freelance';
     }
     // An M-prefixed role code is always Medical Hiring.
     if (changes.roleCode && changes.roleCode.toUpperCase().trim().startsWith('M')) {
@@ -913,7 +913,7 @@ exports.bulkUploadResumes = async (req, res) => {
           location: parsedData.location || '',
           roleCode: roleCode.toUpperCase().trim(),
           employmentType: roleCode.toUpperCase().trim().startsWith('F')
-            ? 'FREELANCE CODING'
+            ? 'Freelance'
             : (role.empType || parsedData.employmentType || 'Full-Time'),
           yearsOfExperience: parsedData.yearsOfExperience || 0,
           ctcCurrent: parsedData.ctcCurrent || 0,

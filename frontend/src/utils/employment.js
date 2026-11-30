@@ -16,9 +16,11 @@
 // interview, Calendly, NDA & ICA, Slack, bootcamp, onboarding, project) —
 // without this they'd import fine but show none of those columns.
 
-export const EMPLOYMENT_TYPES = ['Full-Time', 'Contract', 'Part-Time', 'FREELANCE CODING', 'Medical Hiring'];
+export const EMPLOYMENT_TYPES = ['Full-Time', 'Contract', 'Part-Time', 'Freelance', 'Medical Hiring'];
 
-export const FREELANCE_EMP_TYPE = 'FREELANCE CODING';
+// F-prefixed role codes are always Freelance. 'FREELANCE CODING' is the retired name: still recognised in
+// FREELANCE_LIKE_TYPES so old records read correctly, but nothing assigns it any more.
+export const FREELANCE_EMP_TYPE = 'Freelance';
 export const MEDICAL_EMP_TYPE = 'Medical Hiring';
 
 export const isFreelanceRoleCode = (code) =>
@@ -56,13 +58,13 @@ export const isMedicalFilter = (employmentType, roleCode) =>
 
 // Effective employment type for display — F role codes always read as freelance, M as medical.
 export const effectiveEmploymentType = (candidate) => {
-  // Freelance / Freelance-Contract keep their own label (only F role codes are forced to FREELANCE CODING).
-  if (candidate && (candidate.employmentType === 'Freelance' || candidate.employmentType === 'Freelance/Contract') && !isFreelanceRoleCode(candidate.roleCode)) {
-    return candidate.employmentType;
-  }
-  if (isFreelanceCandidate(candidate)) return FREELANCE_EMP_TYPE;
-  if (isMedicalCandidate(candidate)) return MEDICAL_EMP_TYPE;
-  return candidate && candidate.employmentType;
+  if (!candidate) return candidate;
+  // The prefix rule decides first: F role codes are Freelance, M role codes are Medical Hiring.
+  if (isFreelanceRoleCode(candidate.roleCode)) return FREELANCE_EMP_TYPE;
+  if (isMedicalRoleCode(candidate.roleCode)) return MEDICAL_EMP_TYPE;
+  // Otherwise the stored type (Contract stays Contract, Freelance/Contract stays Freelance/Contract);
+  // a record still holding the retired 'FREELANCE CODING' reads as Freelance.
+  return candidate.employmentType === 'FREELANCE CODING' ? FREELANCE_EMP_TYPE : candidate.employmentType;
 };
 
 export const typeLabel = (t) =>

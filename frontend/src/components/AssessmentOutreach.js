@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchCandidates, fetchStatusUpdates, fetchRoles, sendOutreachEmail, fetchEmailTemplates, fetchProjects, uploadOutreachAttachments, deleteOutreachAttachment, fetchOutreachAttachments } from '../api/api';
 import TemplateManager from './TemplateManager';
 import {
-  isFreelanceRoleCode, isFreelanceFilter, isFreelanceCandidate, isFreelanceLikeType, effectiveEmploymentType
+  isFreelanceRoleCode, isFreelanceFilter, isFreelanceCandidate, isFreelanceLikeType, effectiveEmploymentType, FREELANCE_EMP_TYPE
 } from '../utils/employment';
 import { useEmploymentTypes } from '../contexts/EmploymentTypesContext';
 import usePersistentState from '../utils/usePersistentState';
@@ -319,11 +319,11 @@ function AssessmentOutreach() {
   const selectAllFiltered = () => setSelectedIds(filteredCandidates.map((c) => c._id));
 
   // Picking an F-prefixed role code anywhere switches the whole page into the
-  // FREELANCE CODING view so the candidate is always handled with freelance filters.
+  // freelance view (employment type Freelance) so the candidate is always handled with freelance filters.
   const handleRoleFilterChange = (value) => {
     setRoleFilter(value);
     if (isFreelanceRoleCode(value)) {
-      setEmpTypeFilter('FREELANCE CODING');
+      setEmpTypeFilter(FREELANCE_EMP_TYPE);
       setFreelanceFilters((prev) => ({ ...prev, roleCode: value }));
     }
   };

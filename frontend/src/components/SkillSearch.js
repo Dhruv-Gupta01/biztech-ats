@@ -3,7 +3,7 @@ import StatusBadge from './StatusBadge';
 import CandidateProfileModal from './CandidateProfileModal';
 import { fetchCandidates, fetchEmailTemplates, fetchRoles, sendOutreachEmail, searchResumeText } from '../api/api';
 import TemplateManager from './TemplateManager';
-import { effectiveEmploymentType } from '../utils/employment';
+import { effectiveEmploymentType, FREELANCE_EMP_TYPE } from '../utils/employment';
 import { getColumnsForType } from '../utils/columnOptions';
 import { useEmploymentTypes } from '../contexts/EmploymentTypesContext';
 import usePersistentState from '../utils/usePersistentState';
@@ -276,7 +276,7 @@ function SkillSearch() {
             .filter((code) => {
               const codeUpper = code.toUpperCase();
               const et = employmentTypes.find((t) => t.name === filters.employmentType);
-              if (et && et.isPrefixBased && et.prefix) return codeUpper.startsWith(String(et.prefix).toUpperCase());
+              if (et && et.isPrefixBased && et.prefix && et.name !== FREELANCE_EMP_TYPE) return codeUpper.startsWith(String(et.prefix).toUpperCase()); // Freelance also covers non-F roles (e.g. CODING)
               if (filters.employmentType === 'FREELANCE CODING' || filters.employmentType === 'Contract') return codeUpper.startsWith('F');
               if (filters.employmentType === 'Medical Hiring') return codeUpper.startsWith('M');
               return true;

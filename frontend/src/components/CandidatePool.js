@@ -8,7 +8,7 @@ import {
   updateCandidate, deleteCandidateRecord, fetchProjects, createProject,
   checkCalendlyStatus
 } from '../api/api';
-import { isFreelanceFilter, isFreelanceLikeType, effectiveEmploymentType } from '../utils/employment';
+import { isFreelanceFilter, isFreelanceLikeType, effectiveEmploymentType, FREELANCE_EMP_TYPE } from '../utils/employment';
 import { getColumnsForType, getOptionsForColumn } from '../utils/columnOptions';
 import usePersistentState from '../utils/usePersistentState';
 import { useEmploymentTypes } from '../contexts/EmploymentTypesContext';
@@ -858,7 +858,8 @@ const medicalMode = filters.employmentType === 'Medical Hiring' || (filters.role
             if (filters.employmentType && filters.employmentType !== 'Part-Time' && filters.employmentType !== 'Full-Time') {
               // Determine prefix via the employment-type context registry
               const et = employmentTypes.find((t) => t.name === filters.employmentType);
-              if (et && et.isPrefixBased && et.prefix) {
+              // Freelance is the F-prefix type but also covers non-F roles (e.g. CODING), so it never hides them.
+              if (et && et.isPrefixBased && et.prefix && et.name !== FREELANCE_EMP_TYPE) {
                 return code.toUpperCase().startsWith(String(et.prefix).toUpperCase());
               }
               // Backward-compatible fallback names

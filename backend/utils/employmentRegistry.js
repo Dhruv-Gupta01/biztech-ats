@@ -19,7 +19,7 @@ const EmploymentType = require('../models/EmploymentType');
 // Used only until the collection is seeded. Keeps prefix behaviour working on a
 // brand-new database that has never been through the seed script.
 const FALLBACK_PREFIX_TYPES = [
-  { name: 'FREELANCE CODING', prefix: 'F' },
+  { name: 'Freelance', prefix: 'F' },
   { name: 'Medical Hiring', prefix: 'M' }
 ];
 
@@ -108,7 +108,7 @@ const DEFAULT_EMPLOYMENT_TYPES = [
   { name: 'Part-Time', label: 'Part Time', isPrefixBased: false, prefix: null, sortOrder: 2, description: 'Part-time employment', isDefault: false },
   { name: 'Contract', label: 'Contractual', isPrefixBased: false, prefix: null, sortOrder: 3, description: 'Contract-based employment', isDefault: false },
   { name: 'Internship', label: 'Internship', isPrefixBased: false, prefix: null, sortOrder: 4, description: 'Internship positions', isDefault: false },
-  { name: 'FREELANCE CODING', label: 'Freelance Coding', isPrefixBased: true, prefix: 'F', sortOrder: 5, description: 'Freelance coding assignments (role codes starting with F)', isDefault: false },
+  { name: 'Freelance', label: 'Freelance', isPrefixBased: true, prefix: 'F', sortOrder: 5, description: 'Freelance work (role codes starting with F are always Freelance)', isDefault: false },
   { name: 'Medical Hiring', label: 'Medical Hiring', isPrefixBased: true, prefix: 'M', sortOrder: 6, description: 'Medical and healthcare hiring (role codes starting with M)', isDefault: false }
 ];
 

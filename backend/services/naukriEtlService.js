@@ -16,7 +16,7 @@ const ImportReview = require('../models/ImportReview');
 const EtlRun = require('../models/EtlRun');
 const drive = require('./googleDriveService');
 
-const VALID_EMP_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Internship', 'FREELANCE CODING'];
+const VALID_EMP_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Internship', 'Freelance'];
 const VALID_STATUSES = [
   'Information Form Response',
   'Interview 1',
@@ -196,7 +196,7 @@ function validateRow(row, knownRoleCodes) {
   if (reasons.length > 0) return { ok: false, reasons };
 
   const employmentType = roleCode.startsWith('F')
-    ? 'FREELANCE CODING'
+    ? 'Freelance'
     : (VALID_EMP_TYPES.includes(row.employmentType) ? row.employmentType : 'Full-Time');
       const status = VALID_STATUSES.includes(row.status) ? row.status : 'Information Form Response';
   const skills = row.skills ? row.skills.split(';').map((s) => s.trim()).filter(Boolean) : [];

@@ -227,7 +227,7 @@ Pre-save hook: `registry.getByName(empType)` must exist; if `isPrefixBased`, the
 
 Indexes: `{name:1, isActive:1}`, `{prefix:1, isPrefixBased:1}`.
 
-Seed set (inserted once on empty collection): Full-Time (default), Part-Time, Contract, Internship, FREELANCE CODING (prefix F), Medical Hiring (prefix M).
+Seed set (inserted once on empty collection): Full-Time (default), Part-Time, Contract, Internship, Freelance (prefix F), Medical Hiring (prefix M). Live registry also has Freelance/Contract and the retired, inactive FREELANCE CODING.
 
 ### Other models
 - `User { fullName, email(unique), passwordHash, role }` — auth.
@@ -240,7 +240,7 @@ Seed set (inserted once on empty collection): Full-Time (default), Part-Time, Co
 - `EtlRun`, `FormSyncRun`, `ImportReview` — cron/ETL run records.
 
 ### Business rules
-1. **Prefix rule (single source of truth)**: any role code starting with a prefix-based employment type's prefix is forced to that employment type. F → FREELANCE CODING, M → Medical Hiring. Applied in `Role.pre('save')`, `Candidate.pre('save')`, `Candidate.post('init')`, `roleController.createRole/updateRole`, `bulkController`, and candidate bulk-import/resume paths.
+1. **Prefix rule (single source of truth)**: any role code starting with a prefix-based employment type's prefix is forced to that employment type. F → **Freelance**, M → Medical Hiring. ('FREELANCE CODING' was the F type until 30 Nov 2026; it is retired and inactive, all records were moved to Freelance by `scripts/migrateFreelanceCodingToFreelance.js`, and code only still *reads* it for old data. 'Freelance' is the F-prefix type but also holds non-F roles such as CODING, so role dropdowns never restrict Freelance to F codes.) Applied in `Role.pre('save')`, `Candidate.pre('save')`, `Candidate.post('init')`, `roleController.createRole/updateRole`, `bulkController`, and candidate bulk-import/resume paths.
 2. **Contract → Freelance columns**: Contract employment type shares the FREELANCE CODING column set (screeningInterview, calendlyLinkStatus, projectStatus, etc.) in `columnOptions.js`.
 3. **No enum on `Candidate.employmentType` / `Role.empType`**: both are plain `String` with registry-based validation, so dynamically added types are accepted.
 4. **Email template validation**: `createTemplate`/`updateTemplate` reject empty name/subject/body with 400.
@@ -433,7 +433,7 @@ API client (`api/api.js`): one `request()` wrapper, all exports listed in sectio
 
 1. **Reuse existing patterns**: match controller response shape `{success,message,data}`, error via `console.error` + 500, route→controller→model layering, `req.body` destructuring.
 2. **Minimal changes**: edit only what the task requires. Do not refactor unrelated code.
-3. **Preserve existing features**: never remove an endpoint, filter, or integration. Prefix rule (F→Freelance Coding, M→Medical Hiring) must stay intact.
+3. **Preserve existing features**: never remove an endpoint, filter, or integration. Prefix rule (F→Freelance, M→Medical Hiring) must stay intact.
 4. **Security**: never log or commit secrets, tokens, credentials, or candidate PII. `.env`, `frontend/.env`, `backend/uploads/**`, `biotech-ats-drive-key.json` are gitignored — keep them that way.
 5. **No unnecessary dependencies**: do not add npm packages without user approval.
 6. **Protect user changes**: do not modify uncommitted work without asking.

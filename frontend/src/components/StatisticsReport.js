@@ -8,6 +8,7 @@ import { fetchRoles } from '../api/api';
 import { useEmploymentTypes } from '../contexts/EmploymentTypesContext';
 import usePersistentState from '../utils/usePersistentState';
 import CodingFunnelReport from './CodingFunnelReport';
+import { FREELANCE_EMP_TYPE } from '../utils/employment';
 
 Chart.register(...registerables);
 
@@ -330,7 +331,7 @@ function StatisticsReport() {
             {roleCodes.filter((code) => {
               const codeUpper = code.toUpperCase();
               const et = employmentTypes.find((t) => t.name === filters.employmentType);
-              if (et && et.isPrefixBased && et.prefix) return codeUpper.startsWith(String(et.prefix).toUpperCase());
+              if (et && et.isPrefixBased && et.prefix && et.name !== FREELANCE_EMP_TYPE) return codeUpper.startsWith(String(et.prefix).toUpperCase()); // Freelance also covers non-F roles (e.g. CODING)
               if (filters.employmentType === 'FREELANCE CODING' || filters.employmentType === 'Contract') return codeUpper.startsWith('F');
               if (filters.employmentType === 'Medical Hiring') return codeUpper.startsWith('M');
               return true;

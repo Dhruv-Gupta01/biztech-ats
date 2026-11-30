@@ -35,7 +35,7 @@ exports.getStatistics = async (req, res) => {
       // If roleCode starts with F, treat as freelance regardless of employmentType
       if (roleCode.toUpperCase().trim().startsWith('F')) {
         filter.$or = [
-          { employmentType: 'FREELANCE CODING' },
+          { employmentType: { $in: ['Freelance', 'FREELANCE CODING'] } },
           { roleCode: { $regex: '^F', $options: 'i' } }
         ];
       } else if (roleCode.toUpperCase().trim().startsWith('M')) {
@@ -267,7 +267,7 @@ exports.exportStatisticsCSV = async (req, res) => {
       filter.roleCode = roleCode.toUpperCase().trim();
       if (roleCode.toUpperCase().trim().startsWith('F')) {
         filter.$or = [
-          { employmentType: 'FREELANCE CODING' },
+          { employmentType: { $in: ['Freelance', 'FREELANCE CODING'] } },
           { roleCode: { $regex: '^F', $options: 'i' } }
         ];
       } else if (roleCode.toUpperCase().trim().startsWith('M')) {
