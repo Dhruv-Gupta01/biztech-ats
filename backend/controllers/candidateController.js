@@ -2,7 +2,7 @@ const Candidate = require('../models/Candidate');
 const Role = require('../models/Role');
 const { buildHistoryEntries } = require('../utils/history');
 const registry = require('../utils/employmentRegistry');
-const { parseResumeText } = require('../utils/resumeParser');
+const { parseResumeText, nameFromFileName } = require('../utils/resumeParser');
 const { clear: clearResponseCache } = require('../utils/responseCache');
 const { buildTermRegex } = require('../utils/termMatch');
 
@@ -887,14 +887,16 @@ exports.bulkUploadResumes = async (req, res) => {
       try {
         const parsedData = await parseResumeText(file.buffer);
         
-        const fullName = parsedData.fullName;
+        // The PDF's own name first; if it gives none, the file name ("Praful Gupta - CV.pdf").
+        const fullName = parsedData.fullName || nameFromFileName(file.originalname);
         const email = parsedData.email;
         const phone = parsedData.phone;
         const skills = parsedData.skills;
 
         if (!fullName || !email) {
           results.skippedCount++;
-          results.errors.push({ row: rowNum, fileName: file.originalname, reason: 'Could not extract name/email from resume.' });
+          const missing = !fullName && !email ? 'name or email' : !email ? 'an email address' : 'a name';
+          results.errors.push({ row: rowNum, fileName: file.originalname, reason: `Could not find ${missing} in the resume${parsedData.resumeText && parsedData.resumeText.trim().length > 50 ? '' : ' (no readable text: it may be a scanned image)'}.` });
           continue;
         }
 

@@ -1,12 +1,18 @@
 const pdfParse = require('pdf-parse');
 const { SKILL_KEYWORDS } = require('../utils/skillKeywords');
 
+// The domain ends at a lowercase TLD that is not followed by more letters, so an address run into the next
+// word ("...@gmail.com9876543210LinkedIn", "...@gmail.comLinkedIn") still comes out as "...@gmail.com".
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,6}(?![a-z])/;
+
 function extractEmail(text) {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  // Prefer the contact block at the top, then look anywhere (some resumes put contact details at the end).
   const top = lines.slice(0, 20).join('\n');
-  const haystack = top || text;
-  const match = haystack.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
-  return match ? match[0] : '';
+  // Last resort for an address written in capitals (NAME@GMAIL.COM), which the lowercase-TLD rule skips.
+  const ANY_CASE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,6}\b/;
+  const match = top.match(EMAIL_RE) || text.match(EMAIL_RE) || top.match(ANY_CASE) || text.match(ANY_CASE);
+  return match ? match[0].replace(/^[._%+-]+/, '').toLowerCase() : '';
 }
 
 function extractPhone(text) {
@@ -20,26 +26,63 @@ const HEADLINE_KEYWORDS = new Set([
   'position','opportunity','summary','profile','objective','about','career',
   'passionate','skilled','expert','professional','responsible','working','knowledge',
   'proficient','familiar','understanding','ability','skills','strengths','interests',
-  'hobbies','objective','mission','vision','dedicated','result','oriented','detail'
+  'hobbies','objective','mission','vision','dedicated','result','oriented','detail',
+  // section headings and other words a name line never contains
+  'resume','curriculum','vitae','cv','education','projects','project','certifications','certification',
+  'achievements','contact','technical','work','internship','internships','languages','declaration',
+  'personal','details','information','academic','qualification','qualifications','training','student',
+  'university','college','institute','school','bachelor','master','technology','science','software',
+  'data','web','full','stack','intern','india','email','phone','mobile','address','linkedin','github'
 ]);
+
+const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'.-])([a-z])/g, (m, p, c) => p + c.toUpperCase());
+
+// Turns one top-of-resume line into a name, or '' when it does not look like one. Handles names in ALL CAPS
+// ("PRAFUL GUPTA"), a name followed by contact details on the same line ("Asha Rao | +91 ... | asha@x.com",
+// "RAHUL KUMAR+91-98..."), an initial ("A. Kumar") and names written together ("RahulSharma").
+function nameFromLine(line, isFirstLine) {
+  let s = String(line || '')
+    .split(/\s[|•·–—]\s|[|•·]|\s{3,}|https?:\/\/|www\.|\+?\d{2,}|[\w.+-]+@/)[0]
+    .replace(/^(name|full name)\s*[:\-]\s*/i, '')
+    .replace(/[,:;()[\]_]+$/, '')
+    .trim();
+  if (!s || /[@\d]/.test(s) || !/^[A-Za-z.\s'-]+$/.test(s)) return '';
+  let words = s.split(/\s+/).filter(Boolean);
+  // "RahulSharma" -> "Rahul Sharma"
+  if (words.length === 1 && /^[A-Z][a-z]+[A-Z][a-z]+$/.test(words[0])) words = words[0].split(/(?=[A-Z])/);
+  if (words.length > 4) return '';
+  if (words.some((w) => HEADLINE_KEYWORDS.has(w.toLowerCase().replace(/[.'-]/g, '')))) return '';
+  const letters = words.join('').replace(/[^A-Za-z]/g, '');
+  if (letters.length < 3) return '';
+  // A single word is only trusted when it is the whole first line ("Date 2023 - 2024" is not a name "Date").
+  if (words.length === 1 && (!isFirstLine || words[0] !== String(line).trim())) return '';
+  // A sentence ending in a full stop is not a name (an initial such as "A." is fine).
+  if (/[a-z]{3,}\.$/i.test(words[words.length - 1])) return '';
+  const joined = words.join(' ');
+  return joined === joined.toUpperCase() || joined === joined.toLowerCase() ? titleCase(joined) : joined;
+}
 
 function extractName(text) {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  for (const line of lines.slice(0, 8)) {
-    if (/[@]/.test(line)) continue;
-    if (/\d{5,}/.test(line)) continue;
-    if (/https?:\/\//i.test(line)) continue;
-    if (/^[A-Z\s\.\-']{10,}$/.test(line)) continue;
-    const lower = line.toLowerCase();
-    const words = line.split(/\s+/);
-    if (words.length < 2 || words.length > 3) continue;
-    if (HEADLINE_KEYWORDS.has(lower.split(/\s+/)[0])) continue;
-    if (words.some((w) => HEADLINE_KEYWORDS.has(w.toLowerCase()))) continue;
-    if (/^[A-Za-z.\s'-]+$/.test(line)) {
-      return line;
-    }
+  for (let i = 0; i < Math.min(lines.length, 8); i++) {
+    const name = nameFromLine(lines[i], i === 0);
+    if (name) return name;
   }
   return '';
+}
+
+// "Praful Gupta - CV.pdf", "Resume_Asha_Rao (1).pdf" -> a name, for when the PDF itself gives none.
+function nameFromFileName(fileName) {
+  const base = String(fileName || '').replace(/\.[a-z0-9]+$/i, '')
+    .replace(/[_+]+/g, ' ')
+    .replace(/\(\d+\)|\d+/g, ' ')
+    .replace(/\b(cv|resume|résumé|curriculum|vitae|updated|final|latest|new|copy|of|profile)\b/gi, ' ')
+    .replace(/\s[-–—]\s|\s[-–—]$|^[-–—]\s/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = base.split(' ').filter(Boolean);
+  if (words.length < 2 || words.length > 4 || !/^[A-Za-z.' -]+$/.test(base)) return '';
+  return base === base.toUpperCase() || base === base.toLowerCase() ? titleCase(base) : base;
 }
 
 function extractSkills(text) {
@@ -245,6 +288,7 @@ async function parseResumeText(buffer) {
 }
 
 module.exports = {
+  nameFromFileName,
   extractEmail,
   extractPhone,
   extractName,
